@@ -653,18 +653,18 @@ void Geant4Output2EDM4hep_DRC::saveCollection(OutputContext<G4Event>& /*ctxt*/, 
       // same as the ROOT TH1 binning scheme (0: underflow, nbin+1:overflow)
       for (unsigned itime = 1; itime < nbinTime + 1; itime++) {
         int count = 0;
-
-        if (timemap.find(itime) != timemap.end())
-          count = timemap.at(itime);
+        const auto entry = timemap.find(itime);
+        if (entry != timemap.end())
+          count = entry->second;
 
         rawTimeStruct.addToAdcCounts(count);
       }
 
       for (unsigned iwav = 1; iwav < nbinWav + 1; iwav++) {
         int count = 0;
-
-        if (wavmap.find(iwav) != wavmap.end())
-          count = wavmap.at(iwav);
+        const auto entry = wavmap.find(iwav);
+        if (entry != wavmap.end())
+          count = entry->second;
 
         rawWaveStruct.addToAdcCounts(count);
       }
