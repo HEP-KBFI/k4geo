@@ -24,6 +24,8 @@
 #include "G4ThreeVector.hh"
 #include "G4TouchableHistory.hh"
 
+#include <algorithm>
+
 /// Namespace for the AIDA detector description toolkit
 namespace dd4hep {
 
@@ -244,6 +246,23 @@ namespace sim {
         G4double hitTime = step->GetPostStepPoint()->GetGlobalTime() + timeShift;
 
         drHit->photonCount();
+        // Preserve Cherenkov ancestry as detected-photon counts. Optical
+        // photons are not persisted as MCParticles, so associate each photon
+        // with its immediate (charged) Geant4 parent and aggregate by parent
+        // track inside the fiber hit. The output action maps that parent to
+        // the corresponding stored EDM4hep MCParticle.
+        HitContribution contribution = Geant4Calorimeter::Hit::extractContribution(step, true);
+        contribution.trackID = track->GetParentID();
+        contribution.deposit = 1.;
+        auto existing = std::find_if(drHit->truth.begin(), drHit->truth.end(), [&](const auto& item) {
+          return item.trackID == contribution.trackID;
+        });
+        if (existing == drHit->truth.end()) {
+          drHit->truth.emplace_back(contribution);
+        } else {
+          existing->deposit += 1.;
+        }
+        drHit->energyDeposit += 1.;
         int wavBin = m_userData.findWavBin(energy);
         drHit->CountWavlenSpectrum(wavBin);
         int timeBin = m_userData.findTimeBin(hitTime);
@@ -326,6 +345,20 @@ namespace sim {
       }
 
       hit->photonCount();
+      // Preserve the same parent-level truth information when the fast fiber
+      // transport is disabled.
+      HitContribution contribution = Geant4Calorimeter::Hit::extractContribution(step, true);
+      contribution.trackID = step->GetTrack()->GetParentID();
+      contribution.deposit = 1.;
+      auto existing = std::find_if(hit->truth.begin(), hit->truth.end(), [&](const auto& item) {
+        return item.trackID == contribution.trackID;
+      });
+      if (existing == hit->truth.end()) {
+        hit->truth.emplace_back(contribution);
+      } else {
+        existing->deposit += 1.;
+      }
+      hit->energyDeposit += 1.;
       int wavBin = m_userData.findWavBin(energy);
       hit->CountWavlenSpectrum(wavBin);
       int timeBin = m_userData.findTimeBin(hitTime);
