@@ -64,8 +64,10 @@ __pycache__/
 # Distribution / packaging
 .Python
 build/
+build-local/
 develop-eggs/
 dist/
+install-local/
 downloads/
 eggs/
 .eggs/
