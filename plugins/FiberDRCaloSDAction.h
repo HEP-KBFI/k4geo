@@ -40,6 +40,9 @@ namespace sim {
           : Geant4HitData(), fSiPMnum(0), fPhotons(0), mWavSampling(wavSampling), mTimeSampling(timeSampling) {}
       /// copy constructor
       Hit(const Hit& right) : Geant4HitData() {
+        position = right.position;
+        truth = right.truth;
+        energyDeposit = right.energyDeposit;
         fSiPMnum = right.fSiPMnum;
         fPhotons = right.fPhotons;
         fWavlenSpectrum = right.fWavlenSpectrum;
@@ -49,6 +52,9 @@ namespace sim {
       }
       /// Copy assignment operator
       Hit& operator=(Hit& right) {
+        position = right.position;
+        truth = right.truth;
+        energyDeposit = right.energyDeposit;
         fSiPMnum = right.fSiPMnum;
         fPhotons = right.fPhotons;
         fWavlenSpectrum = right.fWavlenSpectrum;

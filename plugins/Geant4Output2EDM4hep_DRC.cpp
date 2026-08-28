@@ -55,6 +55,7 @@ namespace sim {
     using drcalopair_t = std::pair<edm4hep::SimCalorimeterHitCollection,
                                    edm4hep::RawTimeSeriesCollection>; // Required info for IDEA DRC sim hit
     using drcalomap_t = std::map<std::string, drcalopair_t>;          // Required info for IDEA DRC sim hit
+    using drcalocontribmap_t = std::map<std::string, edm4hep::CaloHitContributionCollection>;
     using drcaloWavmap_t = std::map<std::string, edm4hep::RawTimeSeriesCollection>;
 
     std::unique_ptr<writer_t> m_file{};
@@ -63,6 +64,7 @@ namespace sim {
     trackermap_t m_trackerHits;
     calorimetermap_t m_calorimeterHits;
     drcalomap_t m_drcaloHits;
+    drcalocontribmap_t m_drcaloContributions;
     drcaloWavmap_t m_drcaloWaves;
     stringmap_t m_runHeader;
     stringmap_t m_eventParametersInt;
@@ -290,6 +292,9 @@ void Geant4Output2EDM4hep_DRC::commit(OutputContext<G4Event>& /* ctxt */) {
       m_frame.put(std::move(calorimeterHits.first), colName + "SimHit");
       m_frame.put(std::move(calorimeterHits.second), colName + "TimeStruct");
     }
+    for (auto& [colName, contributions] : m_drcaloContributions) {
+      m_frame.put(std::move(contributions), colName + "SimHitContributions");
+    }
     for (auto it = m_drcaloWaves.begin(); it != m_drcaloWaves.end(); ++it) {
       m_frame.put(std::move(it->second), it->first + "WaveLen");
     }
@@ -298,6 +303,7 @@ void Geant4Output2EDM4hep_DRC::commit(OutputContext<G4Event>& /* ctxt */) {
     m_trackerHits.clear();
     m_calorimeterHits.clear();
     m_drcaloHits.clear();
+    m_drcaloContributions.clear();
     m_drcaloWaves.clear();
     m_frame = {};
     return;
@@ -337,6 +343,7 @@ void Geant4Output2EDM4hep_DRC::begin(const G4Event* event) {
   m_trackerHits.clear();
   m_calorimeterHits.clear();
   m_drcaloHits.clear();
+  m_drcaloContributions.clear();
   m_drcaloWaves.clear();
 }
 
@@ -605,6 +612,7 @@ void Geant4Output2EDM4hep_DRC::saveCollection(OutputContext<G4Event>& /*ctxt*/, 
     // Create the hit container even if there are no entries!
     auto& DRhits = m_drcaloHits[colName];
     auto& DRwaves = m_drcaloWaves[colName];
+    auto& DRcontributions = m_drcaloContributions[colName];
 
     for (unsigned i = 0; i < nhits; ++i) {
       const Geant4DRCalorimeter::Hit* hit = coll->hit(i);
@@ -640,18 +648,18 @@ void Geant4Output2EDM4hep_DRC::saveCollection(OutputContext<G4Event>& /*ctxt*/, 
       // same as the ROOT TH1 binning scheme (0: underflow, nbin+1:overflow)
       for (unsigned itime = 1; itime < nbinTime + 1; itime++) {
         int count = 0;
-
-        if (timemap.find(itime) != timemap.end())
-          count = timemap.at(itime);
+        const auto entry = timemap.find(itime);
+        if (entry != timemap.end())
+          count = entry->second;
 
         rawTimeStruct.addToAdcCounts(count);
       }
 
       for (unsigned iwav = 1; iwav < nbinWav + 1; iwav++) {
         int count = 0;
-
-        if (wavmap.find(iwav) != wavmap.end())
-          count = wavmap.at(iwav);
+        const auto entry = wavmap.find(iwav);
+        if (entry != wavmap.end())
+          count = entry->second;
 
         rawWaveStruct.addToAdcCounts(count);
       }
@@ -663,6 +671,21 @@ void Geant4Output2EDM4hep_DRC::saveCollection(OutputContext<G4Event>& /*ctxt*/, 
       // no hit contribution is stored
       simCaloHits.setEnergy(static_cast<float>(hit->GetPhotonCount()));
       simCaloHits.setPosition({float(pos.x() / CLHEP::mm), float(pos.y() / CLHEP::mm), float(pos.z() / CLHEP::mm)});
+
+      // A contribution energy is a detected-photon count for this special
+      // dual-readout hit, matching the photon-count value stored in the
+      // SimCalorimeterHit energy field above.
+      for (const auto& contribution : hit->truth) {
+        auto edmContribution = DRcontributions.create();
+        simCaloHits.addToContributions(edmContribution);
+        const int particleID = pm->particleID(contribution.trackID);
+        edmContribution.setEnergy(contribution.deposit);
+        edmContribution.setTime(contribution.time / CLHEP::ns);
+        edmContribution.setParticle(m_particles.at(particleID));
+        edmContribution.setPDG(contribution.pdgID);
+        edmContribution.setStepPosition({float(contribution.x / CLHEP::mm), float(contribution.y / CLHEP::mm),
+                                         float(contribution.z / CLHEP::mm)});
+      }
     }
     //-------------------------------------------------------------------
   } else {
