@@ -681,7 +681,7 @@ void Geant4Output2EDM4hep_DRC::saveCollection(OutputContext<G4Event>& /*ctxt*/, 
       simCaloHits.setCellID(hit->cellID);
       // store the number of photon in place of energy
       // will become energy after the conversion to ADC counts
-      // no hit contribution is stored
+      // Per-parent contributions below use the same detected-photon units.
       simCaloHits.setEnergy(static_cast<float>(hit->GetPhotonCount()));
       simCaloHits.setPosition({float(pos.x() / CLHEP::mm), float(pos.y() / CLHEP::mm), float(pos.z() / CLHEP::mm)});
 
